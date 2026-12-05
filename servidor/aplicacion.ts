@@ -1,27 +1,37 @@
 import express from 'express';
-import { ordenarClasificacion } from '../src/dominio/index.ts';
 import {
-  cargarResultados,
   ErrorPersistencia,
-  guardarResultado,
-} from './repositorio-resultados.ts';
+  ErrorValidacionEntrada,
+} from './errores-persistencia.ts';
+import {
+  obtenerEstadoClasificacion,
+  registrarResultadoEnAlmacen,
+  verificarSaludAlmacen,
+} from './servicio-resultados.ts';
 
 export function crearAplicacionServidor() {
   const app = express();
   app.use(express.json());
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+  app.get('/api/health', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const salud = await verificarSaludAlmacen();
+      res.json(salud);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'No se pudo conectar con el almacenamiento de resultados.';
+      res.status(500).json({ ok: false, error: message });
+    }
   });
 
   app.get('/api/results', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     try {
-      const resultados = await cargarResultados();
-      res.json({
-        resultados,
-        clasificacion: ordenarClasificacion(resultados, 5),
-        totalPartidas: resultados.length,
-      });
+      const estado = await obtenerEstadoClasificacion();
+      res.json(estado);
     } catch (error) {
       const message =
         error instanceof Error
@@ -32,18 +42,22 @@ export function crearAplicacionServidor() {
   });
 
   app.post('/api/results', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     try {
       const { alias, aciertos, puntaje } = req.body ?? {};
-      const resultado = await guardarResultado({ alias, aciertos, puntaje });
-      res.status(201).json({
-        guardado: resultado.guardado,
-        resultados: resultado.resultados,
-        clasificacion: resultado.clasificacion,
-        totalPartidas: resultado.resultados.length,
+      const resultado = await registrarResultadoEnAlmacen({
+        alias,
+        aciertos,
+        puntaje,
       });
+      res.status(201).json(resultado);
     } catch (error) {
       if (error instanceof ErrorPersistencia) {
         res.status(500).json({ error: error.message });
+        return;
+      }
+      if (error instanceof ErrorValidacionEntrada) {
+        res.status(400).json({ error: error.message });
         return;
       }
       const message =

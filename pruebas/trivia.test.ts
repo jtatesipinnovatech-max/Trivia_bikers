@@ -217,4 +217,25 @@ describe('Persistencia local en JSON (P6 y P7)', () => {
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
+
+  it('Vercel sin Supabase: rechaza con ErrorPersistencia claro sin tocar el disco', async () => {
+    const { obtenerEstadoClasificacion } = await import('../servidor/servicio-resultados.ts');
+    const prevVercel = process.env.VERCEL;
+    const prevUrl = process.env.SUPABASE_URL;
+    const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    try {
+      process.env.VERCEL = '1';
+      delete process.env.SUPABASE_URL;
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      await assert.rejects(() => obtenerEstadoClasificacion(), ErrorPersistencia);
+    } finally {
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
+      if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = prevUrl;
+      if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+    }
+  });
 });

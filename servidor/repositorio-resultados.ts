@@ -7,12 +7,9 @@ import {
   type ResultadoPartida,
 } from '../src/dominio/index.ts';
 
-export class ErrorPersistencia extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ErrorPersistencia';
-  }
-}
+import { ErrorPersistencia } from './errores-persistencia.ts';
+
+export { ErrorPersistencia };
 
 export function resolverRutaResultados(rutaPersonalizada?: string): string {
   if (rutaPersonalizada) {
